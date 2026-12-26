@@ -1,0 +1,25 @@
+# Para a etapa do CodeBuild/CodePipeline. Não é usado até você criar o projeto no CodeBuild.
+#
+# Variáveis de ambiente que você define no projeto CodeBuild:
+#   AWS_ACCOUNT_ID   ID da sua conta
+#   IMAGE_REPO_NAME  nome do repositório no ECR (ex.: aws-lab)
+# AWS_DEFAULT_REGION e CODEBUILD_RESOLVED_SOURCE_VERSION já vêm prontas.
+#
+# O projeto precisa ter "Privileged mode" ligado (necessário para docker build)
+# e a role dele precisa de permissão de push no ECR.
+version: 0.2
+
+phases:
+  pre_build:
+    commands:
+      - REGISTRY="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com"
+      - IMAGE_TAG=$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c1-7)
+      - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+  build:
+    commands:
+      - docker build -t "$REGISTRY/$IMAGE_REPO_NAME:$IMAGE_TAG" -t "$REGISTRY/$IMAGE_REPO_NAME:latest" .
+  post_build:
+    commands:
+      - docker push "$REGISTRY/$IMAGE_REPO_NAME:$IMAGE_TAG"
+      - docker push "$REGISTRY/$IMAGE_REPO_NAME:latest"
+      - echo "Imagem enviada $REGISTRY/$IMAGE_REPO_NAME:$IMAGE_TAG"
